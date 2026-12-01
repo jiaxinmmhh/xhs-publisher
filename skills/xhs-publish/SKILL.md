@@ -1,14 +1,14 @@
 ---
 name: xhs-publish
 slug: xiaohongshu-video-uploader
-displayName: 小红书视频上传
+displayName: 小红书草稿上传
 version: 1.0.0
-description: 小红书视频笔记的自动化上传与草稿管理。用 CDP 接管已登录的真实 Chrome，完成上传、标题正文话题填写、原创声明、合集归属，可存草稿或定时发布；支持全量覆盖核对（哪些发了、哪些在草稿箱、哪些两头都没有）与登录失效、风控判罚、草稿丢失的排障。当用户说「发小红书」「小红书草稿箱」「小红书排期」「查小红书哪些没发」时使用。
+description: 小红书视频与图文笔记的草稿管理。用 CDP 接管已登录的真实 Chrome，完成上传、标题正文话题填写、原创声明与草稿箱核对；图文流程只存草稿、绝不发布或挂车。当用户说「小红书图文草稿」「小红书草稿箱」「查小红书哪些没发」时使用。
 ---
 
-# 小红书视频笔记发布
+# 小红书视频与图文笔记草稿
 
-通过真实 Chrome + CDP 接管已登录会话，自动发布视频笔记。
+通过真实 Chrome + CDP 接管已登录会话，填写视频或图文笔记并保存到草稿箱；图文流程不发布。
 
 > 下面是本机实测结论（2026-09-20 验证通过，ep01 成功发布）。与通用做法冲突时以本清单为准。
 
@@ -272,6 +272,22 @@ await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: cx, y: cy
 - 话题下拉浮层（`[id^=tippy-]`）会拦截指针事件。关闭方式：**点击标题输入框**（Escape 关不掉）。必要时可 `display:none` + `pointer-events:none`。
 
 ## I2. 存草稿（不发布）
+
+### 图文草稿固定流程（2026-11-30 验证）
+
+仓库内图文流程使用三个脚本，默认永不发布、永不定时发布、永不尝试挂车/添加商品/关联商品：
+
+```bash
+COPY=/absolute/path/to/copy.txt IMAGES_DIR=/absolute/path/to/images TITLE="与文案一致的标题" \
+  node scripts/xhs-draft-image.js
+TITLE="与文案一致的标题" node scripts/xhs-save-draft.js
+TITLE="与文案一致的标题" node scripts/xhs-confirm-draft.js
+```
+
+- `xhs-draft-image.js` 只打开/复用空白发布页，避开 URL 含 `published=true` 的页面；上传 1–9 张图片，使用 React native setter 填标题、整段 `execCommand` 填正文，话题必须在下拉中精确匹配后按 `ArrowDown` + `Enter` 点选，并校验原创声明。
+- `xhs-save-draft.js` 按 `TITLE` 精确锁定编辑页。遇到“更多活动”等遮挡，只按 Escape 或关闭/取消；它会读取 `is-save-draft="true"` 和 `save-text="暂存离开"`，CDP 扫描 `ce-btn`，任何红色 `bg-red` 按钮都不点击。
+- `xhs-confirm-draft.js` 新开临时页，进入草稿箱的“图文笔记”标签，列出标题和保存时间，并要求目标标题出现；核对页关闭前只读，不影响用户其他页面。
+- 三个脚本都支持 `DRY_RUN=1`，该模式不连接 Chrome。示例文案见 `examples/image-note-copy.example.txt`，仅为虚构占位内容。
 
 ### 🔴🔴 草稿存在浏览器本地，不在服务端
 

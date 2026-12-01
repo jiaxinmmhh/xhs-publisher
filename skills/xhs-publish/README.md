@@ -1,6 +1,6 @@
-# 小红书视频上传 · xhs-publish
+# 小红书草稿工具 · xhs-publish
 
-用 CDP 接管一个**真实已登录的 Chrome**，把做好的视频和文案送进小红书创作服务平台。不走非官方接口、不伪造签名。
+用 CDP 接管一个**真实已登录的 Chrome**，把做好的视频或图文和文案填进小红书创作服务平台的本地草稿箱。不走非官方接口、不伪造签名。
 
 ## 它解决什么
 
@@ -8,8 +8,9 @@
 
 ## 能力范围
 
-- **上传与填稿**：视频上传、标题（React native setter）、正文（tiptap 整段 `execCommand`）、话题（必须下拉点选）、原创声明、合集归属
-- **草稿与定时**：按钮在闭包 shadow DOM 里，用 CDP 坐标扫描定位；`暂存离开` 与 `发布` 严格区分，脚本永不点发布
+- **上传与填稿**：视频或图文上传、标题（React native setter）、正文（tiptap 整段 `execCommand`）、话题（必须下拉点选）、原创声明；视频可选合集归属
+- **图文草稿闭环**：上传图文 → 填稿 → `暂存离开` → 打开草稿箱“图文笔记”核对标题与保存时间
+- **草稿安全闸**：按钮在闭包 shadow DOM 里，用 CDP 坐标扫描定位；白色 `暂存离开` 与红色 `发布` 严格区分，脚本永不点发布
 - **全量核对**：服务端笔记（已发布/审核中/未通过）+ 草稿箱，与本地文案做模糊比对，输出「已发布 / 草稿 / 未通过 / 缺失」四分类
 - **故障排查**：登录失效、主线程超时、草稿全量消失、按钮点不动、笔记被判未通过
 
@@ -19,14 +20,23 @@
 # 1. 确保 Chrome 开着 9222 调试端口且已登录小红书
 curl -s --noproxy '*' http://127.0.0.1:9222/json/version
 
-# 2. 单期入草稿箱
+# 2. 图文：先离线检查，再填稿、暂存、核对（不会发布）
+COPY=skills/xhs-publish/examples/image-note-copy.example.txt IMAGES=avatars/expert.png DRY_RUN=1 \
+  node scripts/xhs-draft-image.js
+
+COPY=/abs/copy.txt IMAGES_DIR=/abs/images TITLE="与文案一致的标题" \
+  node scripts/xhs-draft-image.js
+TITLE="与文案一致的标题" node scripts/xhs-save-draft.js
+TITLE="与文案一致的标题" node scripts/xhs-confirm-draft.js
+
+# 3. 视频单期入草稿箱
 SERIES=xip EP=03 COLLECTION="怎么活得更好" NO_CHAPTER=1 node scripts/xhs-draft-ep.js
 EP=03 node scripts/xhs-save-draft.js
 
-# 3. 批量（后台跑）
+# 4. 视频批量（后台跑）
 SERIES=xip COLLECTION="怎么活得更好" zsh scripts/batch-drafts.sh 03 05 06
 
-# 4. 核对覆盖
+# 5. 核对覆盖
 node scripts/xhs-full-scan.js && node scripts/xhs-coverage2.js
 ```
 
@@ -45,6 +55,8 @@ node scripts/xhs-full-scan.js && node scripts/xhs-coverage2.js
 **2. 脚本只存草稿，发布由真人点**
 
 平台能识别脚本化批量发布。2026-09 有 5 条笔记被判「利用 AI 托管进行发文/互动」，处置结果「该篇笔记已不可被他人查看」。要让脚本定时发布，先明确接受这个风险。
+
+图文不自动化挂车或商品关联。本仓库的图文草稿脚本没有、也不会尝试“挂车 / 添加商品 / 关联商品”；编辑器无可复用网页入口时，必须人工处理。
 
 **3. 引流红线全场景生效**
 
